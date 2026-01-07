@@ -1,0 +1,18 @@
+# Local secrets
+infra/compose/.env
+infra/compose/.secrets/
+infra/vault/certs/*.crt
+infra/vault/certs/*.key
+infra/nginx/certs/*.crt
+infra/nginx/certs/*.key
+
+# Build
+bin/
+obj/
+*.user
+*.suo
+*.swp
+
+# Test results
+TestResults/
+*.trx

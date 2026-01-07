@@ -1,0 +1,50 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Generate certs
+        run: bash infra/vault/scripts/00-generate-certs.sh
+
+      - name: Start Vault stack
+        working-directory: infra/compose
+        run: |
+          cp .env.example .env
+          docker compose up -d
+
+      - name: Bootstrap Vault
+        run: bash infra/vault/scripts/10-bootstrap-vault.sh
+
+      - name: Smoke test
+        run: bash infra/vault/scripts/20-smoke-test.sh
+
+      - name: Write env
+        run: |
+          python3 - <<'PY'
+import json, os
+with open('infra/compose/.secrets/approle.json', 'r', encoding='utf-8') as f:
+    data = json.load(f)
+with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as f:
+    f.write('VAULT_BASE_URL=https://localhost:8443\n')
+    f.write(f"VAULT_ROLE_ID={data['role_id']}\n")
+    f.write(f"VAULT_SECRET_ID={data['secret_id']}\n")
+    f.write('VAULT_ALLOW_INSECURE=true\n')
+PY
+
+      - name: Test
+        run: dotnet test
+
+      - name: Pack NuGet
+        run: dotnet pack src/Company.VaultClient/Company.VaultClient.csproj -c Release
